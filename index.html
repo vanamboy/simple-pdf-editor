@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simple PDF Editor</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- PDF.js for rendering PDF pages -->
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+  <!-- pdf-lib for creating and saving edited PDFs -->
+  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header / Main Toolbar -->
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <path d="M9 15h6"/>
+          <path d="M12 12v6"/>
+        </svg>
+        <span class="brand-name">Simple PDF Editor</span>
+      </div>
+
+      <div class="toolbar" role="toolbar" aria-label="PDF editing tools">
+        <button class="tool-btn active" data-tool="select" title="Select & Move (V)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M5 3l14 9-7 1.5L9 21z"/>
+          </svg>
+          <span>Select</span>
+        </button>
+
+        <button class="tool-btn" data-tool="text" title="Add Text (T)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="4 7 4 4 20 4 20 7"/>
+            <line x1="9" y1="20" x2="15" y2="20"/>
+            <line x1="12" y1="4" x2="12" y2="20"/>
+          </svg>
+          <span>Text</span>
+        </button>
+
+        <button class="tool-btn" data-tool="draw" title="Freehand Draw (D)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 19l7-7 3 3-7 7-3-3z"/>
+            <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+          </svg>
+          <span>Draw</span>
+        </button>
+
+        <button class="tool-btn" data-tool="highlight" title="Highlight (H)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 11l-6 6v3h9l3-3"/>
+            <path d="M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>
+          </svg>
+          <span>Highlight</span>
+        </button>
+
+        <button class="tool-btn" id="openSignatureBtn" data-tool="signature" title="Add Signature (S)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 17c2.5-3 4.5-6 6-6 1.5 0 1 5 2.5 5 1.5 0 3.5-4 5-4s1.5 3 4.5 3"/>
+            <line x1="3" y1="21" x2="21" y2="21"/>
+          </svg>
+          <span>Sign</span>
+        </button>
+
+        <button class="tool-btn" id="insertImageBtn" title="Insert Image (I)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+            <circle cx="8.5" cy="8.5" r="1.5"/>
+            <polyline points="21 15 16 10 5 21"/>
+          </svg>
+          <span>Image</span>
+        </button>
+      </div>
+
+      <div class="actions">
+        <button class="icon-btn" id="undoBtn" title="Undo (Ctrl+Z)" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="9 14 4 9 9 4"/>
+            <path d="M20 20v-7a4 4 0 0 0-4-4H4"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="redoBtn" title="Redo (Ctrl+Y)" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="15 14 20 9 15 4"/>
+            <path d="M4 20v-7a4 4 0 0 1 4-4h12"/>
+          </svg>
+        </button>
+        <label class="btn btn-secondary" for="pdfFileInput">Open PDF</label>
+        <input type="file" id="pdfFileInput" accept="application/pdf,.pdf" hidden />
+        <input type="file" id="imageFileInput" accept="image/png,image/jpeg,image/webp" hidden />
+        <button class="btn btn-primary" id="downloadBtn" disabled>Download PDF</button>
+      </div>
+    </header>
+
+    <!-- Secondary Tool Options Bar -->
+    <div class="subbar" id="subbar">
+      <div class="subbar-group">
+        <label class="control-label" for="colorInput">Color</label>
+        <input type="color" id="colorInput" value="#1e293b" title="Tool Color" />
+      </div>
+
+      <div class="subbar-group" id="sizeGroup">
+        <label class="control-label" for="sizeInput" id="sizeLabel">Size</label>
+        <input type="range" id="sizeInput" min="1" max="48" value="18" />
+        <span class="control-value" id="sizeValue">18</span>
+      </div>
+
+      <div class="subbar-group hidden" id="selectionActions">
+        <button class="btn btn-small btn-danger" id="deleteSelectedBtn">Delete Selected</button>
+      </div>
+
+      <div class="subbar-spacer"></div>
+
+      <div class="subbar-group" id="pageControls">
+        <button class="icon-btn" id="zoomOutBtn" title="Zoom Out" disabled>-</button>
+        <span class="zoom-label" id="zoomLabel">100%</span>
+        <button class="icon-btn" id="zoomInBtn" title="Zoom In" disabled>+</button>
+        <span class="divider"></span>
+        <span class="page-info" id="pageInfo">No file loaded</span>
+      </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="workspace" id="workspace">
+      <!-- Empty Dropzone State -->
+      <div class="empty-state" id="emptyState">
+        <div class="dropzone" id="dropzone">
+          <svg class="drop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          <h1>Edit any PDF right in your browser</h1>
+          <p>Drop a PDF file here or choose one from your device. Everything stays 100% private on your computer.</p>
+          <div class="dropzone-actions">
+            <label class="btn btn-primary" for="pdfFileInput">Choose PDF File</label>
+            <button class="btn btn-secondary" id="blankPdfBtn">Start with Blank PDF</button>
+          </div>
+          <p class="hint">Supports text, freehand drawing, highlighting, signatures, and images.</p>
+        </div>
+      </div>
+
+      <!-- Rendered PDF Pages Container -->
+      <div class="pages-container hidden" id="pagesContainer"></div>
+    </main>
+  </div>
+
+  <!-- Signature Pad Modal -->
+  <div class="modal-backdrop hidden" id="signatureModal" role="dialog" aria-modal="true" aria-labelledby="sigModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="sigModalTitle">Create Signature</h2>
+        <button class="icon-btn" id="closeSigModalBtn" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="sig-tabs">
+        <button class="sig-tab active" data-tab="draw">Draw</button>
+        <button class="sig-tab" data-tab="type">Type</button>
+      </div>
+
+      <div class="sig-panel" id="sigDrawPanel">
+        <canvas id="sigCanvas" width="460" height="170"></canvas>
+        <div class="sig-controls">
+          <label class="control-label">
+            Ink Color
+            <input type="color" id="sigColorInput" value="#0f172a" />
+          </label>
+          <button class="btn btn-small btn-secondary" id="clearSigBtn">Clear</button>
+        </div>
+      </div>
+
+      <div class="sig-panel hidden" id="sigTypePanel">
+        <input type="text" id="sigTextInput" class="sig-text-input" placeholder="Type your full name..." maxlength="40" />
+        <div class="sig-preview" id="sigTextPreview">Your Signature</div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="cancelSigBtn">Cancel</button>
+        <button class="btn btn-primary" id="useSigBtn">Use Signature</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inline Text Input Floating Box -->
+  <div class="floating-text-editor hidden" id="floatingTextEditor">
+    <textarea id="floatingTextArea" rows="2" placeholder="Type text..."></textarea>
+    <div class="floating-text-actions">
+      <button class="btn btn-small btn-secondary" id="cancelTextBtn">Cancel</button>
+      <button class="btn btn-small btn-primary" id="confirmTextBtn">Done</button>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
